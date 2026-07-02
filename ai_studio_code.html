@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NovaStream</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800;900&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a; 
+            color: #f8fafc; 
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 10px; }
+
+        .media-card {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer; flex: 0 0 auto;
+        }
+        .media-card:hover {
+            transform: translateY(-4px) scale(1.02);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+        }
+
+        .video-container { position: relative; width: 100%; height: 100%; flex-grow: 1; }
+        .video-container iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; }
+        .backdrop-fade { background: linear-gradient(to top, #0f172a 0%, rgba(15,23,42,0.8) 50%, transparent 100%); }
+
+        /* ==========================================================================
+           FAST CSS GLASS (Used for Header, Back Buttons, Arrows to prevent lag)
+           ========================================================================== */
+        .sleek-glass-header {
+            background: rgba(15, 23, 42, 0.4);
+            backdrop-filter: url(#headerGlassFilter); 
+            -webkit-backdrop-filter: url(#headerGlassFilter);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5), inset 0 -1px 0 rgba(255,255,255,0.05);
+        }
+
+        .simple-glass-btn {
+            position: relative; cursor: pointer; display: flex; align-items: center; justify-content: center;
+            background: rgba(15, 23, 42, 0.4); 
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #fff; font-weight: 800; font-size: 14px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5), inset 0 2px 5px rgba(255,255,255,0.2);
+            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            z-index: 10; text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+        .simple-glass-btn:hover {
+            background: rgba(79, 70, 229, 0.4);
+            border-color: rgba(255, 255, 255, 0.3);
+            transform: scale(1.05);
+            box-shadow: 0 15px 30px rgba(0,0,0,0.6), inset 0 2px 5px rgba(255,255,255,0.3);
+        }
+        .simple-glass-btn:active { transform: scale(0.95); }
+        .simple-glass-btn-circle { width: 44px; height: 44px; border-radius: 22px; }
+
+        /* ==========================================================================
+           LIQUID OPTICS ENGINE CSS (For Dock & Action Buttons)
+           ========================================================================== */
+        
+        #dock-container {
+            position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+            z-index: 50; transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .dock-wrapper { position: relative; height: 80px; z-index: 10; display: flex; justify-content: center;} 
+        
+        /* Precision Lens Style Dock Track */
+        .dock-track { 
+            position: relative; height: 100%; 
+            background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.1); 
+            border-radius: 40px; box-shadow: 0 30px 60px rgba(0,0,0,0.8), inset 0 2px 4px rgba(255,255,255,0.2); 
+            display: flex; align-items: center; padding: 0 8px; z-index: 1; 
+            touch-action: none; user-select: none; cursor: grab; 
+            backdrop-filter: url(#dockTrackGlassFilter); -webkit-backdrop-filter: url(#dockTrackGlassFilter);
+        } 
+        .dock-track.dragging { cursor: grabbing; } 
+        
+        /* Precision Lens Style Dock Bubble */
+        .dock-bubble { position: absolute; width: 80px; height: 66px; border-radius: 33px; top: 7px; left: 8px; pointer-events: none; z-index: 2; will-change: transform; transform-origin: center center; } 
+        .use-backdrop-filter .dock-bubble-inner { backdrop-filter: url(#dockGlassFilter); -webkit-backdrop-filter: url(#dockGlassFilter); } 
+        .dock-bubble-inner { 
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: inherit; z-index: 3; 
+            background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.15); 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5), inset 0 2px 5px rgba(255,255,255,0.3), inset 0 0 20px rgba(255,255,255,0.1);
+            pointer-events: none;
+        } 
+        
+        .dock-item { width: 80px; height: 100%; cursor: pointer; z-index: 10; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; opacity: 0.5; color: #fff; transition: opacity 0.2s ease, color 0.3s ease; } 
+        .dock-item.active, .dock-item:hover { opacity: 1; } 
+        .dock-item svg { width: 24px; height: 24px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); } 
+        .dock-item span { font-size: 11px; font-weight: 800; letter-spacing: 0.05em; transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); } 
+        .dock-item.active svg { transform: scale(1.15) translateY(-2px); filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.8)); stroke: #fff; } 
+        .dock-item.active span { transform: translateY(2px); color: #fff; text-shadow: 0 2px 5px rgba(0,0,0,0.5); }
+
+        /* Liquid Refractive Buttons */
+        .liquid-btn { position: relative; cursor: pointer; display: flex; align-items: center; justify-content: center; touch-action: none; user-select: none; z-index: 10; will-change: transform; border-radius: inherit; transition: opacity 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); } 
+        .liquid-btn-inner { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: inherit; z-index: 3; background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.1); pointer-events: none; will-change: box-shadow; transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);} 
+        .liquid-btn:hover .liquid-btn-inner { border-color: rgba(255, 255, 255, 0.3); }
+        .liquid-btn-content { position: relative; z-index: 5; font-weight: 800; letter-spacing: 0.05em; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 100%;}
+        
+        .btn-play { border-radius: 35px; background: rgba(79, 70, 229, 0.2); }
+        .btn-episode { border-radius: 12px; background: rgba(15, 23, 42, 0.5); }
+        
+        .btn-circle { border-radius: 35px; }
+        .btn-circle i { opacity: 0.4; transition: all 0.3s ease; }
+        .btn-circle:hover i { opacity: 0.8; }
+        
+        .btn-circle.active-favorites .liquid-btn-inner { background: rgba(236,72,153,0.3); border-color: rgba(236,72,153,0.6); box-shadow: inset 0 0 20px rgba(236,72,153,0.3); }
+        .btn-circle.active-favorites i { opacity: 1; color: #f472b6 !important; filter: drop-shadow(0 0 10px rgba(236,72,153,0.8)); }
+
+        .btn-circle.active-saved .liquid-btn-inner { background: rgba(52,211,153,0.3); border-color: rgba(52,211,153,0.6); box-shadow: inset 0 0 20px rgba(52,211,153,0.3); }
+        .btn-circle.active-saved i { opacity: 1; color: #34d399 !important; filter: drop-shadow(0 0 10px rgba(52,211,153,0.8)); }
+
+        .btn-circle.active-watched .liquid-btn-inner { background: rgba(96,165,250,0.3); border-color: rgba(96,165,250,0.6); box-shadow: inset 0 0 20px rgba(96,165,250,0.3); }
+        .btn-circle.active-watched i { opacity: 1; color: #60a5fa !important; filter: drop-shadow(0 0 10px rgba(96,165,250,0.8)); }
+
+        /* Liquid Tooltips - Centered properly */
+        .tooltip-glass { 
+            position: absolute; 
+            bottom: calc(100% + 15px); 
+            left: 50%;
+            transform: translateX(-50%) translateY(20px) scale(0.5); 
+            opacity: 0; 
+            padding: 0; /* Padding removed so explicit width perfectly aligns with optics */
+            height: 40px; 
+            border-radius: 20px; 
+            pointer-events: none; 
+            z-index: 100; 
+            transform-origin: bottom center; 
+            will-change: transform, opacity; 
+            display: flex; align-items: center; justify-content: center; 
+        }
+        .use-backdrop-filter .tooltip-inner { backdrop-filter: var(--tt-filter); -webkit-backdrop-filter: var(--tt-filter); }
+        .tooltip-inner { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: inherit; z-index: 3; background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.2); box-shadow: 0 10px 30px rgba(0,0,0,0.8), inset 0 2px 5px rgba(255,255,255,0.2); pointer-events: none; display: flex; align-items: center; justify-content: center; }
+        .tooltip-text { position: relative; z-index: 5; font-size: 0.85rem; font-weight: 800; color: #fff; letter-spacing: 0.05em; text-shadow: 0 2px 5px rgba(0,0,0,0.5); white-space: nowrap; text-align: center; }
+
+        /* Toast Physics */
+        .toast {
+            width: 320px; height: 60px; border-radius: 30px;
+            background: rgba(15, 23, 42, 0.4);
+            backdrop-filter: url(#toastGlassFilter); -webkit-backdrop-filter: url(#toastGlassFilter);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5), inset 0 2px 5px rgba(255,255,255,0.2);
+            animation: fadeUp 3s ease-in-out forwards;
+            display: flex; align-items: center; justify-content: center; gap: 12px;
+            font-weight: 800; text-shadow: 0 2px 5px rgba(0,0,0,0.5);
+            margin-bottom: 10px; position: relative;
+        }
+
+        /* Video Player Sidebar */
+        .player-sidebar-glass {
+            background: rgba(15, 23, 42, 0.35);
+            backdrop-filter: url(#sidebarGlassFilter); -webkit-backdrop-filter: url(#sidebarGlassFilter);
+            border-left: 1px solid rgba(255,255,255,0.15);
+            box-shadow: -10px 0 30px rgba(0,0,0,0.8), inset 2px 0 10px rgba(255,255,255,0.1);
+        }
+
+        @keyframes fadeUp {
+            0% { opacity: 0; transform: translateY(20px); }
+            10% { opacity: 1; transform: translateY(0); }
+            90% { opacity: 1; transform: translateY(0); }
+            100% { opacity: 0; transform: translateY(-20px); }
+        }
+        
+    </style>
+</head>
+<body class="antialiased h-screen flex flex-col overflow-hidden use-backdrop-filter">
+
+    <!-- Header (Now uses Sleek CSS Glass for zero lag) -->
+    <header class="fixed top-0 w-full z-30 sleek-glass-header">
+        <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between relative z-10">
+            <div class="flex items-center gap-2 text-indigo-500 cursor-pointer" onclick="goHome()">
+                <i class="fa-solid fa-play text-2xl drop-shadow-[0_0_10px_rgba(99,102,241,0.6)]"></i>
+                <h1 class="text-2xl font-extrabold tracking-tight text-white drop-shadow-md">Nova<span class="text-indigo-500">Stream</span></h1>
+            </div>
+            <div id="search-bar" class="hidden flex-1 max-w-md ml-4">
+                <div class="relative">
+                    <input type="text" id="search-input" placeholder="Search movies & shows..." 
+                        class="w-full bg-slate-800/60 text-white rounded-full py-2 px-4 pl-10 focus:outline-none focus:ring-2 focus:ring-indigo-500 border border-slate-700/50 shadow-inner backdrop-blur-sm">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400"></i>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main id="main-content" class="flex-grow pt-20 pb-36 px-4 max-w-7xl mx-auto w-full overflow-y-auto no-scrollbar relative z-10">
+        <div id="view-all-header" class="hidden flex items-center gap-4 mb-6">
+            <!-- Fast CSS Glass Arrow -->
+            <div class="simple-glass-btn simple-glass-btn-circle" onclick="goHome()">
+                <i class="fa-solid fa-arrow-left"></i>
+            </div>
+            <h2 id="page-title" class="text-2xl font-bold">Category</h2>
+        </div>
+
+        <div id="loading" class="hidden flex justify-center items-center py-20">
+            <i class="fa-solid fa-circle-notch fa-spin text-4xl text-indigo-500 drop-shadow-[0_0_15px_rgba(99,102,241,0.5)]"></i>
+        </div>
+
+        <div id="home-container" class="space-y-8"></div>
+        <div id="media-grid" class="hidden grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4"></div>
+    </main>
+
+    <!-- Liquid Drag Dock -->
+    <div id="dock-container">
+        <div class="dock-wrapper">
+            <div class="dock-track" id="dockTrack">
+                <div class="dock-bubble" id="dockBubble">
+                    <div class="dock-bubble-inner" id="dockBubbleInner"></div>
+                    <svg style="width: 0; height: 0; position: absolute;">
+                        <defs>
+                            <filter id="dockGlassFilter" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
+                                <feGaussianBlur in="SourceGraphic" stdDeviation="0.8" result="blurred" />
+                                <feImage id="dockDisplacementImage" href="" x="0" y="0" width="80" height="66" result="displacement_map" preserveAspectRatio="none" />
+                                <feDisplacementMap id="dockDisplacementMap" in="blurred" in2="displacement_map" scale="30" xChannelSelector="R" yChannelSelector="G" result="displaced" />
+                                <feColorMatrix in="displaced" type="saturate" values="1.2" result="displaced_saturated" />
+                                <feImage id="dockSpecularImage" href="" x="0" y="0" width="80" height="66" result="specular_layer" preserveAspectRatio="none" />
+                                <feComponentTransfer in="specular_layer" result="specular_faded"><feFuncA type="linear" slope="0.8" /></feComponentTransfer>
+                                <feBlend in="specular_faded" in2="displaced_saturated" mode="screen" />
+                            </filter>
+                        </defs>
+                    </svg>
+                </div>
+                
+                <div class="dock-item active" data-index="0" data-tab="home">
+                    <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+                    <span>Home</span>
+                </div>
+                <div class="dock-item" data-index="1" data-tab="movies">
+                    <svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect><line x1="7" y1="2" x2="7" y2="22"></line><line x1="17" y1="2" x2="17" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line><line x1="2" y1="7" x2="7" y2="7"></line><line x1="2" y1="17" x2="7" y2="17"></line><line x1="17" y1="17" x2="22" y2="17"></line><line x1="17" y1="7" x2="22" y2="7"></line></svg>
+                    <span>Movies</span>
+                </div>
+                <div class="dock-item" data-index="2" data-tab="shows">
+                    <svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="15" rx="2" ry="2"></rect><polyline points="17 2 12 7 7 2"></polyline></svg>
+                    <span>Shows</span>
+                </div>
+                <div class="dock-item" data-index="3" data-tab="search">
+                    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    <span>Search</span>
+                </div>
+                <div class="dock-item" data-index="4" data-tab="library">
+                    <svg viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path></svg>
+                    <span>Library</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Details View Modal -->
+    <div id="details-view" class="fixed inset-0 bg-[#0f172a] z-40 hidden overflow-y-auto no-scrollbar transition-opacity duration-300">
+        
+        <div class="absolute top-6 left-6 z-50">
+            <!-- Fast CSS Glass Arrow -->
+            <div class="simple-glass-btn simple-glass-btn-circle" onclick="closeDetails()" style="width: 50px; height: 50px; border-radius: 25px;">
+                <i class="fa-solid fa-arrow-left text-lg"></i>
+            </div>
+        </div>
+
+        <div class="relative w-full h-[50vh] md:h-[60vh]">
+            <img id="detail-backdrop" src="" class="w-full h-full object-cover opacity-60" alt="Backdrop">
+            <div class="absolute inset-0 backdrop-fade"></div>
+        </div>
+
+        <div class="max-w-6xl mx-auto px-6 -mt-32 relative z-10 pb-20">
+            <div class="flex flex-col md:flex-row gap-8">
+                <div class="w-48 md:w-64 flex-shrink-0 hidden sm:block">
+                    <img id="detail-poster" src="" class="w-full rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] border border-slate-700/50">
+                </div>
+                
+                <div class="flex-1">
+                    <h1 id="detail-title" class="text-4xl md:text-5xl font-extrabold text-white mb-2 shadow-sm drop-shadow-md">Title</h1>
+                    <div class="flex flex-wrap items-center gap-3 text-sm text-slate-300 mb-6 font-medium">
+                        <span id="detail-year" class="bg-slate-800/80 backdrop-blur border border-slate-700 px-3 py-1 rounded-full shadow-inner">2024</span>
+                        <span id="detail-rating" class="flex items-center gap-1 text-yellow-400 bg-slate-800/80 backdrop-blur border border-slate-700 px-3 py-1 rounded-full"><i class="fa-solid fa-star"></i> <span id="detail-rating-val">8.5</span></span>
+                        <span id="detail-type" class="uppercase tracking-wider text-indigo-300 font-bold border border-indigo-400/50 bg-indigo-900/30 px-3 py-1 rounded-full text-xs">MOVIE</span>
+                    </div>
+                    <p id="detail-overview" class="text-slate-300 text-lg leading-relaxed mb-8 max-w-3xl drop-shadow-sm">Overview goes here.</p>
+                    
+                    <div class="flex flex-wrap items-center gap-4 mb-10">
+                        <div id="btn-play-main" class="liquid-btn btn-play" data-w="200" data-h="70" data-r="35" style="width: 200px; height: 70px;">
+                            <div class="liquid-btn-content text-lg"><i class="fa-solid fa-play"></i> <span>Play Movie</span></div>
+                        </div>
+                        <div id="btn-fav" class="liquid-btn btn-circle has-liquid-tooltip" data-tooltip="Favorite" data-w="70" data-h="70" data-r="35" onclick="toggleLibraryState('favorites', this)" style="width: 70px; height: 70px;">
+                            <div class="liquid-btn-content"><i class="fa-solid fa-heart text-white text-xl"></i></div>
+                        </div>
+                        <div id="btn-saved" class="liquid-btn btn-circle has-liquid-tooltip" data-tooltip="Watchlist" data-w="70" data-h="70" data-r="35" onclick="toggleLibraryState('saved', this)" style="width: 70px; height: 70px;">
+                            <div class="liquid-btn-content"><i class="fa-solid fa-bookmark text-white text-xl"></i></div>
+                        </div>
+                        <div id="btn-watched" class="liquid-btn btn-circle has-liquid-tooltip" data-tooltip="Mark Watched" data-w="70" data-h="70" data-r="35" onclick="toggleLibraryState('watched', this)" style="width: 70px; height: 70px;">
+                            <div class="liquid-btn-content"><i class="fa-solid fa-check-double text-white text-xl"></i></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tv-seasons-container" class="mt-12 hidden">
+                <div class="flex items-center justify-between mb-6 border-b border-slate-800 pb-4">
+                    <h3 class="text-2xl font-bold">Episodes</h3>
+                    <select id="season-selector" class="bg-slate-800/80 backdrop-blur border border-slate-700 text-white text-sm font-bold rounded-full px-4 py-2 focus:ring-2 focus:ring-indigo-500 outline-none shadow-inner">
+                    </select>
+                </div>
+                <div id="episodes-list" class="flex flex-col gap-4"></div>
+            </div>
+
+            <div id="similar-container" class="mt-12 hidden">
+                <div class="flex justify-between items-center mb-6 border-b border-slate-800 pb-4">
+                    <h3 class="text-2xl font-bold">More Like This</h3>
+                </div>
+                <div id="similar-list-wrapper" class="relative scroll-container-wrapper group">
+                    <div class="absolute top-1/2 -translate-y-1/2 left-[-20px] z-20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 hidden md:block">
+                        <!-- Fast CSS Glass Arrow -->
+                        <div class="simple-glass-btn simple-glass-btn-circle" onclick="document.getElementById('similar-list').scrollBy({left: -600, behavior: 'smooth'})">
+                            <i class="fa-solid fa-chevron-left"></i>
+                        </div>
+                    </div>
+                    
+                    <div id="similar-list" class="flex overflow-x-auto gap-5 pb-4 no-scrollbar px-2 snap-x relative z-10"></div>
+                    
+                    <div class="absolute top-1/2 -translate-y-1/2 right-[-20px] z-20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 hidden md:block">
+                        <!-- Fast CSS Glass Arrow -->
+                        <div class="simple-glass-btn simple-glass-btn-circle" onclick="document.getElementById('similar-list').scrollBy({left: 600, behavior: 'smooth'})">
+                            <i class="fa-solid fa-chevron-right"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Video Player Modal -->
+    <div id="player-modal" class="fixed inset-0 bg-black z-[9999] hidden flex-col">
+        <!-- Invisible Catcher for Mouse Movement to wake UI -->
+        <div id="player-mouse-catcher" class="absolute top-0 left-0 w-full h-[25vh] z-[9998]"></div>
+        
+        <div id="player-back-wrapper" class="absolute top-6 left-6 z-[10000] transition-opacity duration-500">
+            <!-- Liquid Glass Button -->
+            <div class="liquid-btn" data-w="180" data-h="50" data-r="25" style="border-radius: 25px; width: 180px; height: 50px;" onclick="closePlayer()">
+                <div class="liquid-btn-content"><i class="fa-solid fa-arrow-left mr-2"></i> &nbsp;Back to Details</div>
+            </div>
+        </div>
+        
+        <div class="video-container bg-black relative">
+            <iframe id="video-iframe" allowfullscreen allow="autoplay; fullscreen" class="w-full h-full relative z-[1]"></iframe>
+        </div>
+
+        <!-- TV Show Episode Sidebar -->
+        <div id="player-sidebar-wrapper" class="absolute top-0 right-0 h-full w-[380px] transform translate-x-full transition-transform duration-500 z-[10000] hidden">
+            
+            <!-- Sidebar Toggle Button -->
+            <div id="player-sidebar-toggle-wrapper" class="absolute top-1/2 -left-12 -translate-y-1/2 z-20 transition-opacity duration-500">
+                <!-- Liquid Glass Button -->
+                <div id="sidebar-toggle-btn" class="liquid-btn" data-w="48" data-h="100" data-r="24" style="width: 48px; height: 100px; border-radius: 24px;" onclick="togglePlayerSidebar()">
+                    <div class="liquid-btn-content"><i id="sidebar-toggle-icon" class="fa-solid fa-chevron-left text-xl"></i></div>
+                </div>
+            </div>
+
+            <!-- Sidebar Content -->
+            <div class="relative w-full h-full p-6 flex flex-col gap-4">
+                <div class="absolute inset-0 z-[-1] player-sidebar-glass"></div>
+                
+                <h3 class="text-xl font-bold text-white mb-2 border-b border-slate-700/50 pb-2 drop-shadow-md">Episodes</h3>
+                <select id="player-season-selector" class="bg-slate-800/60 backdrop-blur border border-slate-700 text-white text-sm font-bold rounded-xl px-4 py-3 focus:ring-2 focus:ring-indigo-500 outline-none shadow-inner w-full">
+                </select>
+                
+                <div id="player-episodes-list" class="flex-1 overflow-y-auto no-scrollbar flex flex-col gap-3 pb-20 pt-2">
+                    <!-- Dynamic Episodes go here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed top-12 left-1/2 transform -translate-x-1/2 z-[10000] flex flex-col items-center pointer-events-none"></div>
+
+    <!-- Dynamic SVG Filters Container -->
+    <svg id="svg-filters" style="width: 0; height: 0; position: absolute;">
+        <defs>
+<filter id="headerGlassFilter" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
+                <feGaussianBlur in="SourceGraphic" stdDeviation="1.5" result="blurred" />
+                <feImage id="headerDisplacementImage" href="" x="0" y="0" width="1920" height="64" result="displacement_map" preserveAspectRatio="none" />
+                <feDisplacementMap in="blurred" in2="displacement_map" scale="25" xChannelSelector="R" yChannelSelector="G" result="displaced" />
+                <feColorMatrix in="displaced" type="saturate" values="1.2" result="displaced_saturated" />
+                <feImage id="headerSpecularImage" href="" x="0" y="0" width="1920" height="64" result="specular_layer" preserveAspectRatio="none" />
+                <feComponentTransfer in="specular_layer" result="specular_faded"><feFuncA type="linear" slope="0.6" /></feComponentTransfer>
+                <feBlend in="specular_faded" in2="displaced_saturated" mode="screen" />
+            </filter>
+            <filter id="dockTrackGlassFilter" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
+                <feGaussianBlur in="SourceGraphic" stdDeviation="1.5" result="blurred" />
+                <feImage id="dockTrackDisplacementImage" href="" x="0" y="0" width="416" height="80" result="displacement_map" preserveAspectRatio="none" />
+                <feDisplacementMap in="blurred" in2="displacement_map" scale="50" xChannelSelector="R" yChannelSelector="G" result="displaced" />
+                <feColorMatrix in="displaced" type="saturate" values="1.3" result="displaced_saturated" />
+                <feImage id="dockTrackSpecularImage" href="" x="0" y="0" width="416" height="80" result="specular_layer" preserveAspectRatio="none" />
+                <feComponentTransfer in="specular_layer" result="specular_faded"><feFuncA type="linear" slope="0.8" /></feComponentTransfer>
+                <feBlend in="specular_faded" in2="displaced_saturated" mode="screen" />
+            </filter>
+            
+            <filter id="toastGlassFilter" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
+                <feGaussianBlur in="SourceGraphic" stdDeviation="1.0" result="blurred" />
+                <feImage id="toastDisplacementImage" href="" x="0" y="0" width="320" height="60" result="displacement_map" preserveAspectRatio="none" />
+                <feDisplacementMap in="blurred" in2="displacement_map" scale="20" xChannelSelector="R" yChannelSelector="G" result="displaced" />
+                <feColorMatrix in="displaced" type="saturate" values="1.2" result="displaced_saturated" />
+                <feImage id="toastSpecularImage" href="" x="0" y="0" width="320" height="60" result="specular_layer" preserveAspectRatio="none" />
+                <feComponentTransfer in="specular_layer" result="specular_faded"><feFuncA type="linear" slope="0.6" /></feComponentTransfer>
+                <feBlend in="specular_faded" in2="displaced_saturated" mode="screen" />
+            </filter>
+
+            <filter id="sidebarGlassFilter" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
+                <feGaussianBlur in="SourceGraphic" stdDeviation="3.0" result="blurred" />
+                <feImage id="sidebarDisplacementImage" href="" x="0" y="0" width="380" height="1200" result="displacement_map" preserveAspectRatio="none" />
+                <feDisplacementMap in="blurred" in2="displacement_map" scale="40" xChannelSelector="R" yChannelSelector="G" result="displaced" />
+                <feColorMatrix in="displaced" type="saturate" values="1.1" result="displaced_saturated" />
+                <feImage id="sidebarSpecularImage" href="" x="0" y="0" width="380" height="1200" result="specular_layer" preserveAspectRatio="none" />
+                <feComponentTransfer in="specular_layer" result="specular_faded"><feFuncA type="linear" slope="0.5" /></feComponentTransfer>
+                <feBlend in="specular_faded" in2="displaced_saturated" mode="screen" />
+            </filter>
+        </defs>
+    </svg>
+
+    <script>
+        /* --- LIQUID OPTICS ENGINE PHYSICS --- */
+        const SurfaceEquations={convex_squircle:(x)=>Math.pow(1-Math.pow(1-x,4),1/4)};
+        class Spring{constructor(v,s=300,d=20){this.value=v;this.target=v;this.velocity=0;this.stiffness=s;this.damping=d;}setTarget(t){this.target=t;}update(dt){const f=(this.target-this.value)*this.stiffness;const df=this.velocity*this.damping;this.velocity+=(f-df)*dt;this.value+=this.velocity*dt;return this.value;}isSettled(){return Math.abs(this.target-this.value)<0.001&&Math.abs(this.velocity)<0.001;}}
+        function calculateDisplacementMap1D(gt,bw,sf,ri,s=128){const e=1/ri;const r=[];for(let i=0;i<s;i++){const x=i/s;const y=sf(x);const dx=x<1?0.0001:-0.0001;const d=(sf(Math.max(0,Math.min(1,x+dx)))-y)/dx;const m=Math.sqrt(d*d+1);const n=[-d/m,-1/m];const dt=n[1];const k=1-e*e*(1-dt*dt);if(k<0){r.push(0);}else{const rf=[-(e*dt+Math.sqrt(k))*n[0],e-(e*dt+Math.sqrt(k))*n[1]];r.push(rf[0]*((y*bw+gt)/rf[1]));}}return r;}
+        function calculateDisplacementMap2D(cw,ch,ow,oh,rad,bw,md,pMap){const img=new ImageData(cw,ch);for(let i=0;i<img.data.length;i+=4){img.data[i]=128;img.data[i+1]=128;img.data[i+3]=255;}const rSq=rad*rad;const rp1Sq=(rad+1)**2;const rmBwSq=Math.max(0,rad-bw)**2;const wB=ow-rad*2;const hB=oh-rad*2;const oX=(cw-ow)/2;const oY=(ch-oh)/2;for(let y1=0;y1<oh;y1++){for(let x1=0;x1<ow;x1++){const idx=((oY+y1)*cw+oX+x1)*4;const x=x1<rad?x1-rad:x1>=ow-rad?x1-rad-wB:0;const y=y1<rad?y1-rad:y1>=oh-rad?y1-rad-hB:0;const dSq=x*x+y*y;if(dSq<=rp1Sq&&dSq>=rmBwSq){const dist=Math.sqrt(dSq);const op=dSq<rSq?1:1-(dist-rad)/(Math.sqrt(rp1Sq)-rad);const bIdx=Math.floor(Math.max(0,Math.min(1,(rad-dist)/bw))*pMap.length);const dVal=pMap[Math.max(0,Math.min(bIdx,pMap.length-1))]||0;const dX=md>0?(-(dist>0?x/dist:0)*dVal)/md:0;const dY=md>0?(-(dist>0?y/dist:0)*dVal)/md:0;img.data[idx]=Math.max(0,Math.min(255,128+dX*127*op));img.data[idx+1]=Math.max(0,Math.min(255,128+dY*127*op));}}}return img;}
+        function calculateSpecularHighlight(ow,oh,rad,bw){const img=new ImageData(ow,oh);const sVec=[Math.cos(Math.PI/3),Math.sin(Math.PI/3)];const rSq=rad*rad;const rp1Sq=(rad+1)**2;const rmSSq=Math.max(0,(rad-1.5)**2);for(let y1=0;y1<oh;y1++){for(let x1=0;x1<ow;x1++){const x=x1<rad?x1-rad:x1>=ow-rad?x1-rad-(ow-rad*2):0;const y=y1<rad?y1-rad:y1>=oh-rad?y1-rad-(oh-rad*2):0;const dSq=x*x+y*y;if(dSq<=rp1Sq&&dSq>=rmSSq){const dist=Math.sqrt(dSq);const op=dSq<rSq?1:1-(dist-rad)/(Math.sqrt(rp1Sq)-rad);const dp=Math.abs((dist>0?x/dist:0)*sVec[0]+(dist>0?-y/dist:0)*sVec[1]);const cf=dp*Math.sqrt(1-(1-Math.max(0,Math.min(1,(rad-dist)/1.5)))**2);const c=Math.min(255,255*cf);const idx=(y1*ow+x1)*4;img.data[idx]=img.data[idx+1]=img.data[idx+2]=c;img.data[idx+3]=Math.min(255,c*cf*op);}}}return img;}
+        function imageDataToDataURL(img){const c=document.createElement("canvas");c.width=img.width;c.height=img.height;c.getContext("2d").putImageData(img,0,0);return c.toDataURL();}
+
+        const TMDB_API_KEY = '3fd2be6f0c70a2a598f084ddfb75487c'; 
+        const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
+        const IMG_BASE_URL = 'https://image.tmdb.org/t/p/w500';
+        const IMG_BACKDROP_URL = 'https://image.tmdb.org/t/p/original';
+        const VIDLINK_BASE = 'https://vidlink.pro';
+
+        let currentItem = null;
+        let playerInactivityTimeout = null;
+        let isPlayerSidebarOpen = false;
+        let isHomeLoaded = false;
+        
+        const libraryState = { favorites: new Map(), saved: new Map(), watched: new Map() };
+
+        const svgContainer = document.getElementById('svg-filters');
+        const homeContainer = document.getElementById('home-container');
+        const mediaGrid = document.getElementById('media-grid');
+        const searchInput = document.getElementById('search-input');
+        const searchBar = document.getElementById('search-bar');
+        const viewAllHeader = document.getElementById('view-all-header');
+        const pageTitle = document.getElementById('page-title');
+        const dockContainer = document.getElementById('dock-container');
+
+        const homeCategories = [
+            { id: 'trending', title: 'Trending Now', endpoint: '/trending/all/day' },
+            { id: 'movies_pop', title: 'Popular Movies', endpoint: '/movie/popular', type: 'movie' },
+            { id: 'tv_pop', title: 'Popular TV Shows', endpoint: '/tv/popular', type: 'tv' },
+            { id: 'movies_top', title: 'Top Rated Movies', endpoint: '/movie/top_rated', type: 'movie' }
+        ];
+
+        function initBaseOptics() {
+            // Dock Track
+            const dtw = 416, dth = 80, dtr = 40;
+            const dtpc = calculateDisplacementMap1D(150, 30, SurfaceEquations.convex_squircle, 1.8);
+            const dtmd = Math.max(...dtpc.map(Math.abs));
+            document.getElementById("dockTrackDisplacementImage").setAttribute("href", imageDataToDataURL(calculateDisplacementMap2D(dtw, dth, dtw, dth, dtr, 30, dtmd || 1, dtpc)));
+            document.getElementById("dockTrackSpecularImage").setAttribute("href", imageDataToDataURL(calculateSpecularHighlight(dtw, dth, dtr, 30)));
+
+            // Toast
+            const tw = 320, th = 60, tr = 30;
+            const tpc = calculateDisplacementMap1D(80, 20, SurfaceEquations.convex_squircle, 1.6);
+            const tmd = Math.max(...tpc.map(Math.abs));
+            document.getElementById("toastDisplacementImage").setAttribute("href", imageDataToDataURL(calculateDisplacementMap2D(tw, th, tw, th, tr, 20, tmd || 1, tpc)));
+            document.getElementById("toastSpecularImage").setAttribute("href", imageDataToDataURL(calculateSpecularHighlight(tw, th, tr, 20)));
+
+            // Sidebar
+            const sw = 380, sh = 1200, sr = 0;
+            const spc = calculateDisplacementMap1D(150, 30, SurfaceEquations.convex_squircle, 2.0);
+            const smd = Math.max(...spc.map(Math.abs));
+            document.getElementById("sidebarDisplacementImage").setAttribute("href", imageDataToDataURL(calculateDisplacementMap2D(sw, sh, sw, sh, sr, 30, smd || 1, spc)));
+            document.getElementById("sidebarSpecularImage").setAttribute("href", imageDataToDataURL(calculateSpecularHighlight(sw, sh, sr, 30)));
+
+// Header Lens Displacement
+            const hw = 1920, hh = 64, hr = 0;
+            const hpc = calculateDisplacementMap1D(120, 20, SurfaceEquations.convex_squircle, 1.8);
+            const hmd = Math.max(...hpc.map(Math.abs));
+            document.getElementById("headerDisplacementImage").setAttribute("href", imageDataToDataURL(calculateDisplacementMap2D(hw, hh, hw, hh, hr, 20, hmd || 1, hpc)));
+            document.getElementById("headerSpecularImage").setAttribute("href", imageDataToDataURL(calculateSpecularHighlight(hw, hh, hr, 20)));
+        }
+
+        function initDock() {
+            const c = { w: 80, h: 66, r: 33, iw: 80, bw: 26, gt: 120, ri: 2.0, md: 0 };
+            const s = { ai: 0, id: false, go: c.w / 2 };
+            const sp = { x: new Spring(0, 450, 26), sx: new Spring(1, 500, 24), sy: new Spring(1, 500, 24), sc: new Spring(1, 400, 20) }; 
+            let af = null;
+            
+            const tr = document.getElementById('dockTrack');
+            const bu = document.getElementById('dockBubble');
+            const it = document.querySelectorAll('.dock-item');
+            
+            const pc = calculateDisplacementMap1D(c.gt, c.bw, SurfaceEquations.convex_squircle, c.ri);
+            c.md = Math.max(...pc.map(Math.abs)); 
+            
+            const filterId = `dockGlassFilter`;
+            const defsHTML = `
+                <filter id="${filterId}" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
+                    <feGaussianBlur in="SourceGraphic" stdDeviation="0.8" result="blurred" />
+                    <feImage id="dockBubbleDispImage" href="" x="0" y="0" width="${c.w}" height="${c.h}" result="displacement_map" preserveAspectRatio="none" />
+                    <feDisplacementMap id="dockBubbleDispMap" in="blurred" in2="displacement_map" scale="30" xChannelSelector="R" yChannelSelector="G" result="displaced" />
+                    <feColorMatrix in="displaced" type="saturate" values="1.2" result="displaced_saturated" />
+                    <feImage id="dockBubbleSpecImage" href="" x="0" y="0" width="${c.w}" height="${c.h}" result="specular_layer" preserveAspectRatio="none" />
+                    <feComponentTransfer in="specular_layer" result="specular_faded"><feFuncA type="linear" slope="0.8" /></feComponentTransfer>
+                    <feBlend in="specular_faded" in2="displaced_saturated" mode="screen" />
+                </filter>
+            `;
+            document.querySelector('#svg-filters defs').insertAdjacentHTML('beforeend', defsHTML);
+
+            document.getElementById("dockBubbleDispImage").setAttribute("href", imageDataToDataURL(calculateDisplacementMap2D(c.w, c.h, c.w, c.h, c.r, c.bw, c.md || 1, pc)));
+            document.getElementById("dockBubbleSpecImage").setAttribute("href", imageDataToDataURL(calculateSpecularHighlight(c.w, c.h, c.r, c.bw))); 
+
+            function uAI(tx) {
+                const mx = (it.length - 1) * c.iw;
+                const cx = Math.max(0, Math.min(tx, mx));
+                const hi = Math.round(cx / c.iw);
+                if (hi !== s.ai) {
+                    s.ai = hi;
+                    it.forEach(e => e.classList.remove('active'));
+                    if (it[hi]) {
+                        it[hi].classList.add('active');
+                        switchTab(it[hi].dataset.tab);
+                    }
+                }
+            }
+
+            function loop() {
+                const dt = Math.min(0.032, 1 / 60);
+                const bs = sp.sc.update(dt);
+                const vx = Math.abs(sp.x.velocity);
+                const st = vx / 1200;
+                
+                sp.sx.setTarget(1 + st);
+                sp.sy.setTarget(Math.max(0.6, 1 - st * 0.3));
+                
+                const cx = sp.x.update(dt), sx = sp.sx.update(dt) * bs, sy = sp.sy.update(dt) * bs;
+                bu.style.transform = `translateX(${cx}px) scale(${sx}, ${sy})`;
+                document.getElementById("dockBubbleDispMap").setAttribute("scale", c.md * sx * 1.5);
+                
+                if (!Object.values(sp).every(x => x.isSettled())) af = requestAnimationFrame(loop);
+                else af = null;
+            }
+
+            tr.addEventListener('pointerdown', e => {
+                s.id = true;
+                tr.setPointerCapture(e.pointerId);
+                tr.classList.add('dragging');
+                sp.sc.setTarget(1.25);
+                const prx = e.clientX - tr.getBoundingClientRect().left - 8;
+                const cx = sp.x.value;
+                s.go = (prx >= cx && prx <= cx + c.w) ? prx - cx : c.w / 2;
+                let tx = Math.max(0, Math.min(prx - s.go, (it.length - 1) * c.iw));
+                sp.x.setTarget(tx);
+                uAI(tx);
+                if (!af) af = requestAnimationFrame(loop);
+            }); 
+
+            tr.addEventListener('pointermove', e => {
+                if (!s.id) return;
+                let tx = e.clientX - tr.getBoundingClientRect().left - 8 - s.go;
+                let mx = (it.length - 1) * c.iw;
+                if (tx < 0) tx = -15 * (1 - Math.exp(tx / 50));
+                else if (tx > mx) tx = mx + 15 * (1 - Math.exp(-(tx - mx) / 50));
+                sp.x.setTarget(tx);
+                uAI(tx);
+                if (!af) af = requestAnimationFrame(loop);
+            }); 
+
+            const ed = (e) => {
+                if (!s.id) return;
+                s.id = false;
+                tr.releasePointerCapture(e.pointerId);
+                tr.classList.remove('dragging');
+                sp.sc.setTarget(1);
+                sp.x.setTarget(s.ai * c.iw);
+                if (!af) af = requestAnimationFrame(loop);
+            };
+            
+            tr.addEventListener('pointerup', ed);
+            tr.addEventListener('pointercancel', ed);
+
+            it.forEach((item, idx) => {
+                item.addEventListener('click', (e) => {
+                    if (s.id) return; 
+                    sp.x.setTarget(idx * c.iw);
+                    sp.sc.velocity -= 2.0; 
+                    uAI(idx * c.iw);
+                    if (!af) af = requestAnimationFrame(loop);
+                });
+            });
+
+            window.setDockTab = function(tabName) {
+                const targetIdx = Array.from(it).findIndex(i => i.dataset.tab === tabName);
+                if (targetIdx !== -1) {
+                    sp.x.setTarget(targetIdx * c.iw);
+                    uAI(targetIdx * c.iw);
+                    if (!af) af = requestAnimationFrame(loop);
+                }
+            };
+
+            sp.x.value = sp.x.target = s.ai * c.iw;
+            af = requestAnimationFrame(loop);
+        }
+
+        function initLiquidButtons() {
+            document.querySelectorAll('.liquid-btn:not(.initialized)').forEach((btn, idx) => {
+                btn.classList.add('initialized');
+                
+                const w = parseInt(btn.dataset.w || 220);
+                const h = parseInt(btn.dataset.h || 74);
+                const r = parseInt(btn.dataset.r || 35);
+                
+                const filterId = `btnFilter_${idx}_${Math.random().toString(36).substr(2, 5)}`;
+                const dispId = `btnDisp_${idx}_${Math.random().toString(36).substr(2, 5)}`;
+                const specId = `btnSpec_${idx}_${Math.random().toString(36).substr(2, 5)}`;
+                
+                btn.setAttribute('data-filter-id', filterId);
+
+                const defsHTML = `
+                    <filter id="${filterId}" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
+                        <feGaussianBlur in="SourceGraphic" stdDeviation="0.8" result="blurred" />
+                        <feImage id="${dispId}" href="" x="0" y="0" width="${w}" height="${h}" result="displacement_map" preserveAspectRatio="none" />
+                        <feDisplacementMap id="${dispId}Map" in="blurred" in2="displacement_map" scale="30" xChannelSelector="R" yChannelSelector="G" result="displaced" />
+                        <feColorMatrix in="displaced" type="saturate" values="1.2" result="displaced_saturated" />
+                        <feImage id="${specId}" href="" x="0" y="0" width="${w}" height="${h}" result="specular_layer" preserveAspectRatio="none" />
+                        <feComponentTransfer in="specular_layer" result="specular_faded"><feFuncA type="linear" slope="0.8" /></feComponentTransfer>
+                        <feBlend in="specular_faded" in2="displaced_saturated" mode="screen" />
+                    </filter>
+                `;
+                document.querySelector('#svg-filters defs').insertAdjacentHTML('beforeend', defsHTML);
+
+                const content = btn.innerHTML;
+                btn.innerHTML = `
+                    <div class="liquid-btn-inner" style="backdrop-filter: url(#${filterId}); -webkit-backdrop-filter: url(#${filterId});"></div>
+                    ${content}
+                `;
+
+                const c = { w, h, r, bw: 26, gt: 120, ri: 2.0, md: 0 };
+                const pc = calculateDisplacementMap1D(c.gt, c.bw, SurfaceEquations.convex_squircle, c.ri);
+                c.md = Math.max(...pc.map(Math.abs)); 
+                
+                document.getElementById(dispId).setAttribute("href", imageDataToDataURL(calculateDisplacementMap2D(w, h, w, h, r, c.bw, c.md || 1, pc)));
+                document.getElementById(specId).setAttribute("href", imageDataToDataURL(calculateSpecularHighlight(w, h, r, c.bw)));
+
+                const s = { ih: false, ip: false };
+                const sp = { sc: new Spring(1, 400, 20), rs: new Spring(0.8, 300, 20) }; 
+                let af = null;
+
+                function loop() {
+                    const dt = Math.min(0.032, 1 / 60);
+                    if (s.ip) { sp.sc.setTarget(0.9); sp.rs.setTarget(1.5); } 
+                    else if (s.ih) { sp.sc.setTarget(1.02); sp.rs.setTarget(1.2); } 
+                    else { sp.sc.setTarget(1); sp.rs.setTarget(0.8); }
+                    
+                    const sc = sp.sc.update(dt), rs = sp.rs.update(dt);
+                    btn.style.transform = `scale(${sc})`;
+                    const mapEl = document.getElementById(`${dispId}Map`);
+                    if(mapEl) mapEl.setAttribute("scale", c.md * rs);
+                    
+                    if (!Object.values(sp).every(x => x.isSettled())) af = requestAnimationFrame(loop);
+                    else af = null;
+                }
+
+                btn.addEventListener('mouseenter', () => { s.ih = true; if (!af) af = requestAnimationFrame(loop); });
+                btn.addEventListener('mouseleave', () => { s.ih = false; s.ip = false; if (!af) af = requestAnimationFrame(loop); });
+                btn.addEventListener('mousedown', () => { s.ip = true; if (!af) af = requestAnimationFrame(loop); });
+                btn.addEventListener('mouseup', () => { s.ip = false; if (!af) af = requestAnimationFrame(loop); });
+                btn.addEventListener('touchstart', () => { s.ip = true; if (!af) af = requestAnimationFrame(loop); }, {passive: true});
+                btn.addEventListener('touchend', () => { s.ip = false; if (!af) af = requestAnimationFrame(loop); });
+                
+                af = requestAnimationFrame(loop);
+            });
+        }
+
+        function initLiquidTooltips() {
+            document.querySelectorAll('.has-liquid-tooltip:not(.tt-init)').forEach((el) => {
+                el.classList.add('tt-init');
+                const text = el.getAttribute('data-tooltip');
+                const w = Math.max(120, text.length * 10 + 30); 
+                const h = 40, r = 20;
+                
+                const filterId = `ttFilter_${Math.random().toString(36).substr(2, 5)}`;
+                const dispId = `ttDisp_${Math.random().toString(36).substr(2, 5)}`;
+                const specId = `ttSpec_${Math.random().toString(36).substr(2, 5)}`;
+
+                const defsHTML = `
+                    <filter id="${filterId}" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
+                        <feGaussianBlur in="SourceGraphic" stdDeviation="0.5" result="blurred" />
+                        <feImage id="${dispId}" href="" x="0" y="0" width="${w}" height="${h}" result="displacement_map" preserveAspectRatio="none" />
+                        <feDisplacementMap id="${dispId}Map" in="blurred" in2="displacement_map" scale="25" xChannelSelector="R" yChannelSelector="G" result="displaced" />
+                        <feColorMatrix in="displaced" type="saturate" values="1.2" result="displaced_saturated" />
+                        <feImage id="${specId}" href="" x="0" y="0" width="${w}" height="${h}" result="specular_layer" preserveAspectRatio="none" />
+                        <feComponentTransfer in="specular_layer" result="specular_faded"><feFuncA type="linear" slope="0.8" /></feComponentTransfer>
+                        <feBlend in="specular_faded" in2="displaced_saturated" mode="screen" />
+                    </filter>
+                `;
+                document.querySelector('#svg-filters defs').insertAdjacentHTML('beforeend', defsHTML);
+
+                const ttGlass = document.createElement('div');
+                ttGlass.className = 'tooltip-glass';
+                ttGlass.style.width = `${w}px`;
+                ttGlass.style.setProperty('--tt-filter', `url(#${filterId})`);
+                ttGlass.innerHTML = `<div class="tooltip-inner"><span class="tooltip-text">${text}</span></div>`;
+                el.appendChild(ttGlass);
+
+                const c = { w, h, r, bw: 15, gt: 60, ri: 1.6, md: 0 };
+                const pc = calculateDisplacementMap1D(c.gt, c.bw, SurfaceEquations.convex_squircle, c.ri);
+                c.md = Math.max(...pc.map(Math.abs));
+
+                document.getElementById(dispId).setAttribute("href", imageDataToDataURL(calculateDisplacementMap2D(w, h, w, h, r, c.bw, c.md || 1, pc)));
+                document.getElementById(specId).setAttribute("href", imageDataToDataURL(calculateSpecularHighlight(w, h, r, c.bw)));
+
+                const s = { ih: false };
+                const sp = { sc: new Spring(0.5, 400, 25), y: new Spring(20, 400, 25) };
+                let af = null;
+
+                function loop() {
+                    const dt = Math.min(0.032, 1 / 60);
+                    sp.sc.setTarget(s.ih ? 1.0 : 0.5);
+                    sp.y.setTarget(s.ih ? 0 : 20);
+
+                    const sc = sp.sc.update(dt), yPos = sp.y.update(dt);
+                    ttGlass.style.transform = `translateX(-50%) translateY(${yPos}px) scale(${sc})`;
+                    ttGlass.style.opacity = Math.max(0, (sc - 0.5) * 2);
+                    document.getElementById(`${dispId}Map`).setAttribute("scale", c.md * sc);
+
+                    if (!Object.values(sp).every(x => x.isSettled())) af = requestAnimationFrame(loop);
+                    else af = null;
+                }
+
+                el.addEventListener('mouseenter', () => { s.ih = true; if (!af) af = requestAnimationFrame(loop); });
+                el.addEventListener('mouseleave', () => { s.ih = false; if (!af) af = requestAnimationFrame(loop); });
+            });
+        }
+
+        async function fetchAPI(endpoint) {
+            try {
+                const sep = endpoint.includes('?') ? '&' : '?';
+                const response = await fetch(`${TMDB_BASE_URL}${endpoint}${sep}api_key=${TMDB_API_KEY}`);
+                return await response.json();
+            } catch (error) { return null; }
+        }
+
+        async function loadHome() {
+            homeContainer.classList.remove('hidden');
+            mediaGrid.classList.add('hidden');
+            viewAllHeader.classList.add('hidden');
+            searchBar.classList.add('hidden');
+
+            if (isHomeLoaded) return; // Prevent row duplication
+
+            document.getElementById('loading').classList.remove('hidden');
+            homeContainer.innerHTML = '';
+            
+            for (const cat of homeCategories) {
+                const data = await fetchAPI(cat.endpoint);
+                if (data && data.results) renderCategoryRow(cat.title, data.results, cat.endpoint, cat.type);
+            }
+            document.getElementById('loading').classList.add('hidden');
+            isHomeLoaded = true;
+        }
+
+        function createMediaCardHTML(item, defaultType) {
+            const type = item.media_type || defaultType;
+            if (!item.poster_path || type === 'person') return '';
+            const title = item.title || item.name;
+            const year = (item.release_date || item.first_air_date || '').split('-')[0];
+            const nameEscaped = title.replace(/"/g, '&quot;');
+            
+            return `
+                <div class="media-card relative rounded-2xl overflow-hidden bg-slate-800" onclick="openDetails(${item.id}, '${type}')">
+                    <img src="${IMG_BASE_URL}${item.poster_path}" loading="lazy" class="w-full aspect-[2/3] object-cover">
+                    <div class="absolute bottom-0 left-0 w-full bg-gradient-to-t from-[#0f172a] via-[#0f172a]/80 to-transparent p-4 pt-12 pointer-events-none">
+                        <div class="text-[10px] font-black tracking-widest ${type === 'movie' ? 'text-indigo-400' : 'text-emerald-400'} uppercase mb-1 drop-shadow-md">
+                            ${type === 'movie' ? 'Movie' : 'TV'}
+                        </div>
+                        <h3 class="text-sm font-bold text-white leading-tight truncate drop-shadow-md">${nameEscaped}</h3>
+                        <p class="text-xs text-slate-300 mt-1 font-semibold">${year || 'N/A'}</p>
+                    </div>
+                </div>`;
+        }
+
+        function renderCategoryRow(title, items, endpoint, defaultType) {
+            const row = document.createElement('div');
+            const rowId = `row-${Math.random().toString(36).substr(2,9)}`;
+            
+            const cards = items.map(item => {
+                const type = item.media_type || defaultType;
+                if (!item.poster_path || type === 'person') return '';
+                const name = (item.title || item.name).replace(/"/g, '&quot;');
+                const year = (item.release_date || item.first_air_date || '').split('-')[0] || '';
+                return `
+                    <div class="media-card w-36 md:w-48 rounded-2xl overflow-hidden bg-slate-800 flex-shrink-0" onclick="openDetails(${item.id}, '${type}')">
+                        <img src="${IMG_BASE_URL}${item.poster_path}" loading="lazy" class="w-full aspect-[2/3] object-cover">
+                        <div class="p-3 bg-gradient-to-t from-slate-900 to-slate-800">
+                            <h3 class="text-sm font-bold truncate text-white drop-shadow-md">${name}</h3>
+                            <p class="text-xs text-slate-400 mt-0.5">${year}</p>
+                        </div>
+                    </div>`;
+            }).join('');
+
+            row.innerHTML = `
+                <div class="flex justify-between items-center mb-4 px-2">
+                    <h2 class="text-xl font-black border-l-4 border-indigo-500 pl-3">${title}</h2>
+                    <button onclick="loadViewAll('${title}', '${endpoint}', '${defaultType || ''}')" class="text-indigo-400 text-sm font-bold hover:text-indigo-300 transition px-2">View All <i class="fa-solid fa-chevron-right text-[10px] ml-1"></i></button>
+                </div>
+                <div class="relative scroll-container-wrapper group">
+                    <div class="absolute top-1/2 -translate-y-1/2 left-[-20px] z-20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 hidden md:block">
+                        <div class="simple-glass-btn simple-glass-btn-circle" onclick="document.getElementById('${rowId}').scrollBy({left: -600, behavior: 'smooth'})">
+                            <i class="fa-solid fa-chevron-left"></i>
+                        </div>
+                    </div>
+                    
+                    <div id="${rowId}" class="flex overflow-x-auto gap-5 pb-4 no-scrollbar px-2 snap-x relative z-10">${cards}</div>
+                    
+                    <div class="absolute top-1/2 -translate-y-1/2 right-[-20px] z-20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 hidden md:block">
+                        <div class="simple-glass-btn simple-glass-btn-circle" onclick="document.getElementById('${rowId}').scrollBy({left: 600, behavior: 'smooth'})">
+                            <i class="fa-solid fa-chevron-right"></i>
+                        </div>
+                    </div>
+                </div>`;
+            homeContainer.appendChild(row);
+        }
+
+        window.goHome = function() {
+            setDockTab('home');
+        };
+
+        async function loadViewAll(title, endpoint, defaultType) {
+            window.scrollTo(0,0);
+            homeContainer.classList.add('hidden');
+            mediaGrid.classList.remove('hidden');
+            viewAllHeader.classList.remove('hidden');
+            pageTitle.innerText = title;
+            
+            document.getElementById('loading').classList.remove('hidden');
+            mediaGrid.innerHTML = '';
+            const data = await fetchAPI(endpoint);
+            if(data && data.results) renderGrid(data.results, defaultType);
+            document.getElementById('loading').classList.add('hidden');
+        }
+
+        async function performSearch(query) {
+            homeContainer.classList.add('hidden');
+            mediaGrid.classList.remove('hidden');
+            viewAllHeader.classList.remove('hidden');
+            pageTitle.innerText = `Search: "${query}"`;
+            
+            document.getElementById('loading').classList.remove('hidden');
+            const data = await fetchAPI(`/search/multi?query=${encodeURIComponent(query)}`);
+            if(data && data.results) renderGrid(data.results);
+            document.getElementById('loading').classList.add('hidden');
+        }
+
+        function renderGrid(items, defaultType = null) {
+            mediaGrid.innerHTML = '';
+            if (!items || items.length === 0) {
+                mediaGrid.innerHTML = `<p class="col-span-full text-center text-slate-400 mt-10 font-bold">No results found.</p>`;
+                return;
+            }
+            mediaGrid.innerHTML = items.map(item => createMediaCardHTML(item, defaultType)).join('');
+        }
+
+        function renderLibrary() {
+            mediaGrid.innerHTML = '';
+            homeContainer.classList.add('hidden');
+            searchBar.classList.add('hidden');
+            mediaGrid.classList.remove('hidden');
+            viewAllHeader.classList.remove('hidden');
+            pageTitle.innerText = "Your Library";
+
+            let html = '';
+            const sections = [
+                { id: 'favorites', title: 'Favorites', icon: 'fa-heart text-pink-500' },
+                { id: 'saved', title: 'Watchlist', icon: 'fa-bookmark text-emerald-400' },
+                { id: 'watched', title: 'Watched', icon: 'fa-check-double text-blue-400' }
+            ];
+
+            sections.forEach(sec => {
+                const items = Array.from(libraryState[sec.id].values());
+                html += `<div class="col-span-full mb-2 mt-6 flex items-center gap-2 text-xl font-bold border-b border-slate-800 pb-2"><i class="fa-solid ${sec.icon}"></i> ${sec.title} <span class="text-sm font-normal text-slate-400 ml-2">(${items.length})</span></div>`;
+                
+                if (items.length === 0) {
+                    html += `<div class="col-span-full text-slate-500 italic mb-4">Nothing here yet.</div>`;
+                } else {
+                    items.forEach(item => { html += createMediaCardHTML(item, item.media_type); });
+                }
+            });
+            mediaGrid.innerHTML = html;
+        }
+
+        function updateLibraryButtonStates() {
+            if (!currentItem) return;
+            const key = `${currentItem.type}_${currentItem.id}`;
+            document.getElementById('btn-fav').classList.toggle('active-favorites', libraryState.favorites.has(key));
+            document.getElementById('btn-saved').classList.toggle('active-saved', libraryState.saved.has(key));
+            document.getElementById('btn-watched').classList.toggle('active-watched', libraryState.watched.has(key));
+        }
+
+        window.toggleLibraryState = function(type, btnElement) {
+            if (!currentItem) return;
+            const map = libraryState[type];
+            const { id, type: mediaType, data } = currentItem;
+            const key = `${mediaType}_${id}`;
+            
+            if (map.has(key)) {
+                map.delete(key);
+                btnElement.classList.remove(`active-${type}`);
+                showToast(`Removed from ${type}`);
+            } else {
+                map.set(key, { ...data, media_type: mediaType });
+                btnElement.classList.add(`active-${type}`);
+                showToast(`Added to ${type}`);
+            }
+        };
+
+        async function openDetails(id, type) {
+            dockContainer.style.transform = 'translate(-50%, 150%)'; 
+            document.getElementById('details-view').classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+            
+            document.getElementById('detail-backdrop').src = '';
+            document.getElementById('detail-poster').src = '';
+            document.getElementById('detail-title').innerText = 'Loading...';
+            document.getElementById('detail-overview').innerText = '';
+            document.getElementById('tv-seasons-container').classList.add('hidden');
+            document.getElementById('similar-container').classList.add('hidden');
+
+            const data = await fetchAPI(`/${type}/${id}`);
+            if (!data) return closeDetails();
+
+            currentItem = { id, type, data };
+            updateLibraryButtonStates();
+
+            document.querySelectorAll('.has-liquid-tooltip').forEach(el => {
+                const existingGlass = el.querySelector('.tooltip-glass');
+                if(existingGlass) existingGlass.remove();
+                el.classList.remove('tt-init');
+            });
+            initLiquidTooltips(); 
+
+            document.getElementById('detail-backdrop').src = data.backdrop_path ? `${IMG_BACKDROP_URL}${data.backdrop_path}` : '';
+            document.getElementById('detail-poster').src = data.poster_path ? `${IMG_BASE_URL}${data.poster_path}` : '';
+            document.getElementById('detail-title').innerText = data.title || data.name;
+            document.getElementById('detail-year').innerText = (data.release_date || data.first_air_date || '').split('-')[0] || 'N/A';
+            document.getElementById('detail-rating-val').innerText = data.vote_average ? data.vote_average.toFixed(1) : 'NR';
+            document.getElementById('detail-type').innerText = type === 'movie' ? 'MOVIE' : 'TV SHOW';
+            document.getElementById('detail-overview').innerText = data.overview || "No overview available.";
+
+            const playBtn = document.getElementById('btn-play-main');
+            if (type === 'movie') {
+                playBtn.querySelector('.liquid-btn-content').innerHTML = '<i class="fa-solid fa-play"></i> <span>Play Movie</span>';
+                playBtn.onclick = () => openPlayer(id, 'movie');
+            } else {
+                playBtn.querySelector('.liquid-btn-content').innerHTML = '<i class="fa-solid fa-play"></i> <span>Play S1:E1</span>';
+                playBtn.onclick = () => openPlayer(id, 'tv', 1, 1);
+                
+                const seasonSelect = document.getElementById('season-selector');
+                seasonSelect.innerHTML = '';
+                const seasons = data.seasons.filter(s => s.season_number > 0);
+                seasons.forEach(s => {
+                    const opt = document.createElement('option');
+                    opt.value = s.season_number;
+                    opt.innerText = `Season ${s.season_number}`;
+                    seasonSelect.appendChild(opt);
+                });
+                
+                document.getElementById('tv-seasons-container').classList.remove('hidden');
+                if (seasons.length > 0) loadEpisodes(id, seasons[0].season_number);
+            }
+
+            loadSimilar(id, type);
+        }
+
+        async function loadSimilar(id, type) {
+            const similarData = await fetchAPI(`/${type}/${id}/similar`);
+            if (similarData && similarData.results && similarData.results.length > 0) {
+                const list = document.getElementById('similar-list');
+                const cards = similarData.results.slice(0, 15).filter(i => i.poster_path).map(item => {
+                    const name = (item.title || item.name).replace(/"/g, '&quot;');
+                    const year = (item.release_date || item.first_air_date || '').split('-')[0] || '';
+                    return `
+                        <div class="media-card w-36 md:w-48 rounded-2xl overflow-hidden bg-slate-800 flex-shrink-0" onclick="openDetails(${item.id}, '${type}')">
+                            <img src="${IMG_BASE_URL}${item.poster_path}" loading="lazy" class="w-full aspect-[2/3] object-cover">
+                            <div class="p-3 bg-gradient-to-t from-slate-900 to-slate-800">
+                                <h3 class="text-sm font-bold truncate text-slate-100">${name}</h3>
+                                <p class="text-xs text-slate-400 mt-0.5">${year}</p>
+                            </div>
+                        </div>`;
+                }).join('');
+                
+                if(cards) {
+                    list.innerHTML = cards;
+                    document.getElementById('similar-container').classList.remove('hidden');
+                }
+            }
+        }
+
+        window.closeDetails = function() {
+            document.getElementById('details-view').classList.add('hidden');
+            dockContainer.style.transform = 'translate(-50%, 0)'; 
+            document.body.style.overflow = 'auto';
+        };
+
+        async function loadEpisodes(seriesId, seasonNum) {
+            const list = document.getElementById('episodes-list');
+            list.innerHTML = `<div class="text-slate-400 py-4 text-center font-bold"><i class="fa-solid fa-circle-notch fa-spin"></i> Loading episodes...</div>`;
+            
+            const data = await fetchAPI(`/tv/${seriesId}/season/${seasonNum}`);
+            if (!data || !data.episodes) {
+                list.innerHTML = `<div class="text-red-400">Failed to load episodes.</div>`;
+                return;
+            }
+
+            list.innerHTML = data.episodes.map(ep => {
+                const img = ep.still_path ? `${IMG_BASE_URL}${ep.still_path}` : 'https://via.placeholder.com/300x170/1e293b/475569?text=No+Image';
+                return `
+                    <div class="flex flex-col sm:flex-row gap-4 bg-slate-800/40 p-4 rounded-2xl hover:bg-slate-800/80 backdrop-blur transition group cursor-pointer border border-slate-700/50 hover:border-indigo-500/50"
+                         onclick="openPlayer(${seriesId}, 'tv', ${seasonNum}, ${ep.episode_number})">
+                        <div class="relative w-full sm:w-56 flex-shrink-0 rounded-xl overflow-hidden aspect-video shadow-lg">
+                            <img src="${img}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
+                            <div class="absolute inset-0 bg-black/40 group-hover:bg-transparent transition flex items-center justify-center">
+                                <div class="w-12 h-12 rounded-full bg-indigo-600/80 backdrop-blur flex items-center justify-center opacity-0 group-hover:opacity-100 transition transform scale-75 group-hover:scale-100">
+                                    <i class="fa-solid fa-play text-white ml-1 text-lg"></i>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex-1">
+                            <h4 class="text-lg font-black text-white mb-1"><span class="text-indigo-400 mr-2">${ep.episode_number}.</span>${ep.name}</h4>
+                            <p class="text-sm text-slate-300 line-clamp-3 leading-relaxed">${ep.overview || 'No description available.'}</p>
+                            <div class="mt-3 text-xs font-bold text-slate-400 bg-slate-900/50 inline-block px-2 py-1 rounded"><i class="fa-regular fa-clock"></i> ${ep.runtime ? ep.runtime + 'm' : 'TBA'}</div>
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        async function loadPlayerEpisodes(seriesId, seasonNum) {
+            const list = document.getElementById('player-episodes-list');
+            
+            list.querySelectorAll('.liquid-btn').forEach(btn => {
+                const fid = btn.getAttribute('data-filter-id');
+                if(fid) {
+                    const filterEl = document.getElementById(fid);
+                    if(filterEl) filterEl.remove();
+                }
+            });
+
+            list.innerHTML = `<div class="text-slate-400 py-4 text-center font-bold"><i class="fa-solid fa-circle-notch fa-spin"></i></div>`;
+            const data = await fetchAPI(`/tv/${seriesId}/season/${seasonNum}`);
+            if(!data || !data.episodes) {
+                list.innerHTML = '';
+                return;
+            }
+            
+            list.innerHTML = data.episodes.map(ep => {
+                return `
+                    <div class="liquid-btn btn-episode w-full" data-w="330" data-h="60" data-r="12" style="height: 60px;"
+                         onclick="document.getElementById('video-iframe').src = '${VIDLINK_BASE}/tv/${seriesId}/${seasonNum}/${ep.episode_number}'">
+                        <div class="liquid-btn-content w-full flex justify-between items-center px-4 font-bold text-white text-sm">
+                            <span class="truncate"><span class="text-indigo-400 mr-1">${ep.episode_number}.</span> ${ep.name}</span>
+                            <span class="text-xs text-slate-400 flex-shrink-0 ml-2">${ep.runtime ? ep.runtime + 'm' : ''}</span>
+                        </div>
+                    </div>`;
+            }).join('');
+            
+            initLiquidButtons(); 
+        }
+
+        // Setup Player Auto-hide UI
+        const playerBackWrapper = document.getElementById('player-back-wrapper');
+        const playerMouseCatcher = document.getElementById('player-mouse-catcher');
+        const playerSidebarToggleWrapper = document.getElementById('player-sidebar-toggle-wrapper');
+        
+        function wakePlayerUI() {
+            playerBackWrapper.style.opacity = '1';
+            playerSidebarToggleWrapper.style.opacity = '1';
+            
+            clearTimeout(playerInactivityTimeout);
+            playerInactivityTimeout = setTimeout(() => {
+                playerBackWrapper.style.opacity = '0';
+                if (!isPlayerSidebarOpen) {
+                    playerSidebarToggleWrapper.style.opacity = '0';
+                }
+            }, 3000);
+        }
+
+        playerMouseCatcher.addEventListener('mousemove', wakePlayerUI);
+        playerMouseCatcher.addEventListener('touchstart', wakePlayerUI, {passive:true});
+        playerBackWrapper.addEventListener('mouseenter', () => clearTimeout(playerInactivityTimeout));
+        playerBackWrapper.addEventListener('mouseleave', wakePlayerUI);
+        playerSidebarToggleWrapper.addEventListener('mouseenter', () => clearTimeout(playerInactivityTimeout));
+        playerSidebarToggleWrapper.addEventListener('mouseleave', wakePlayerUI);
+
+        window.togglePlayerSidebar = function() {
+            const wrapper = document.getElementById('player-sidebar-wrapper');
+            const icon = document.getElementById('sidebar-toggle-icon');
+            isPlayerSidebarOpen = !isPlayerSidebarOpen;
+            if (isPlayerSidebarOpen) {
+                wrapper.style.transform = 'translateX(0)';
+                icon.classList.replace('fa-chevron-left', 'fa-chevron-right');
+                clearTimeout(playerInactivityTimeout); 
+            } else {
+                wrapper.style.transform = 'translateX(100%)';
+                icon.classList.replace('fa-chevron-right', 'fa-chevron-left');
+                wakePlayerUI(); 
+            }
+        };
+
+        window.openPlayer = function(id, type, season = null, episode = null) {
+            const playerModal = document.getElementById('player-modal');
+            const iframe = document.getElementById('video-iframe');
+            
+            iframe.src = type === 'movie' ? `${VIDLINK_BASE}/movie/${id}` : `${VIDLINK_BASE}/tv/${id}/${season}/${episode}`;
+            playerModal.classList.remove('hidden');
+            playerModal.classList.add('flex');
+            
+            const sidebarWrapper = document.getElementById('player-sidebar-wrapper');
+            if (type === 'tv' && currentItem && currentItem.data && currentItem.data.seasons) {
+                sidebarWrapper.classList.remove('hidden');
+                sidebarWrapper.style.transform = 'translateX(100%)'; 
+                isPlayerSidebarOpen = false;
+                document.getElementById('sidebar-toggle-icon').classList.replace('fa-chevron-right', 'fa-chevron-left');
+                document.getElementById('player-sidebar-toggle-wrapper').classList.remove('hidden');
+
+                const playerSeasonSelect = document.getElementById('player-season-selector');
+                playerSeasonSelect.innerHTML = '';
+                const seasons = currentItem.data.seasons.filter(s => s.season_number > 0);
+                seasons.forEach(s => {
+                    const opt = document.createElement('option');
+                    opt.value = s.season_number;
+                    opt.innerText = `Season ${s.season_number}`;
+                    playerSeasonSelect.appendChild(opt);
+                });
+                
+                if (season) playerSeasonSelect.value = season;
+                if (seasons.length > 0) loadPlayerEpisodes(id, season || seasons[0].season_number);
+                
+            } else {
+                sidebarWrapper.classList.add('hidden');
+                document.getElementById('player-sidebar-toggle-wrapper').classList.add('hidden');
+            }
+
+            try {
+                if (playerModal.requestFullscreen) { playerModal.requestFullscreen(); }
+                else if (playerModal.webkitRequestFullscreen) { playerModal.webkitRequestFullscreen(); }
+            } catch(e) {}
+            
+            wakePlayerUI();
+        };
+
+        window.closePlayer = function() {
+            const playerModal = document.getElementById('player-modal');
+            playerModal.classList.add('hidden');
+            playerModal.classList.remove('flex');
+            document.getElementById('video-iframe').src = ''; 
+            document.getElementById('player-sidebar-wrapper').classList.add('hidden');
+            document.getElementById('player-sidebar-toggle-wrapper').classList.add('hidden');
+            
+            try {
+                if (document.fullscreenElement) { document.exitFullscreen(); }
+                else if (document.webkitFullscreenElement) { document.webkitExitFullscreen(); }
+            } catch(e) {}
+        };
+
+        document.addEventListener('fullscreenchange', () => wakePlayerUI());
+        document.addEventListener('webkitfullscreenchange', () => wakePlayerUI());
+
+        document.getElementById('player-season-selector').addEventListener('change', (e) => {
+            if (currentItem) loadPlayerEpisodes(currentItem.id, e.target.value);
+        });
+
+        function switchTab(tab) {
+            window.scrollTo(0,0);
+            if (tab === 'search') {
+                searchBar.classList.remove('hidden');
+                homeContainer.classList.add('hidden');
+                mediaGrid.classList.remove('hidden');
+                viewAllHeader.classList.remove('hidden');
+                pageTitle.innerText = "Search";
+                mediaGrid.innerHTML = `<div class="col-span-full text-center text-slate-500 mt-20 flex flex-col items-center">
+                    <i class="fa-solid fa-magnifying-glass text-5xl mb-4 opacity-30"></i>
+                    <p class="text-lg font-bold">Type above to search</p>
+                </div>`;
+                searchInput.focus();
+            } else if (tab === 'library') {
+                renderLibrary();
+            } else {
+                searchBar.classList.add('hidden');
+                searchInput.value = '';
+                if (tab === 'home') loadHome();
+                if (tab === 'movies') loadViewAll('Movies', '/movie/popular', 'movie');
+                if (tab === 'shows') loadViewAll('TV Shows', '/tv/popular', 'tv');
+            }
+        }
+
+        function showToast(message) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.innerHTML = `<i class="fa-solid fa-circle-check text-indigo-400 text-xl"></i> <span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => { toast.remove(); }, 3000);
+        }
+
+        function init() {
+            initBaseOptics();
+            loadHome();
+            initDock();
+            initLiquidButtons();
+            
+            searchInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter' && searchInput.value.trim() !== '') performSearch(searchInput.value.trim());
+            });
+            document.getElementById('season-selector').addEventListener('change', (e) => {
+                loadEpisodes(currentItem.id, e.target.value);
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+
+    </script>
+</body>
+</html>
